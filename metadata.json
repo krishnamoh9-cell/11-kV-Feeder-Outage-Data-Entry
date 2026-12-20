@@ -1,0 +1,6 @@
+{
+  "name": "11 kV Feeder Outage",
+  "description": "Mobile-first 11 kV Feeder Outage Data Entry app for substations (2021–2026) with offline storage, preview, summary, and Excel import/export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

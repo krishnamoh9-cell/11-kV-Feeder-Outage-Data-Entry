@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>11 kV Feeder Outage Entry Website (2021–2026)</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #0f4c81;
+      --primary-dark: #093357;
+      --accent: #0284c7;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --success-bg: #ecfdf5;
+      --success-text: #065f46;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      padding: 18px 24px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    header h1 { margin: 0 0 4px; font-size: 1.4rem; }
+    header p { margin: 0; font-size: 0.9rem; opacity: 0.92; }
+    .wrap { max-width: 1400px; margin: 20px auto; padding: 0 16px 32px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-title { margin: 0 0 14px; font-size: 1.1rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    label { font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+    input, select {
+      padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px;
+      font-size: 0.9rem; background: #fff; color: var(--text); width: 100%;
+    }
+    input[readonly] { background: #f8fafc; font-weight: 700; color: var(--primary); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+    button.btn {
+      padding: 9px 16px; border-radius: 7px; border: none; font-weight: 600;
+      font-size: 0.9rem; cursor: pointer; background: var(--primary); color: #fff;
+    }
+    button.btn:hover { background: var(--primary-dark); }
+    button.btn-outline {
+      background: #fff; color: var(--text); border: 1px solid var(--border);
+    }
+    button.btn-outline:hover { background: #f8fafc; }
+    button.btn-danger {
+      background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca;
+    }
+    button.btn-danger:hover { background: #fee2e2; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; white-space: nowrap; }
+    .pill {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      background: var(--success-bg); color: var(--success-text); font-size: 0.78rem; font-weight: 700;
+    }
+    .small-btn {
+      padding: 5px 9px; font-size: 0.78rem; font-weight: 600; border-radius: 5px;
+      cursor: pointer; border: 1px solid var(--border); background: #fff; margin-right: 4px;
+    }
+    .small-btn:hover { background: #f1f5f9; }
+    .small-btn.del {
+      color: var(--danger); background: var(--danger-bg); border-color: #fecaca;
+    }
+    .small-btn.del:hover { background: #fee2e2; }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 10px; max-width: 600px; width: 100%;
+      padding: 20px; border: 1px solid var(--border); box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .preview-list { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; font-size: 0.9rem; margin: 12px 0 18px; }
+    .preview-key { font-weight: 700; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>11 kV Feeder Outage Data Entry Website (2021–2026)</h1>
+    <p>Select a substation to filter feeders, choose an outage reason, preview before saving, delete wrong entries, and export Excel.</p>
+  </header>
+
+  <div class="wrap">
+    <div class="card" id="entryCard">
+      <div class="card-title">
+        <span id="formHeading">Fill Outage Entry</span>
+        <span class="pill" id="liveDurBadge">Duration: 0.00 hrs</span>
+      </div>
+
+      <form id="outageForm" onsubmit="openPreviewModal(event)">
+        <div class="grid-form">
+          <div class="field">
+            <label>उपकेन्द्र का नाम (Substation)</label>
+            <select id="f_substation" onchange="onFormSubstationChange()" required></select>
+          </div>
+          <div class="field">
+            <label>11 केवी फीडर का नाम (Feeder)</label>
+            <select id="f_feeder" required></select>
+          </div>
+          <div class="field">
+            <label>Zone Affected (प्रभावित क्षेत्र/फीडर)</label>
+            <input type="text" id="f_zone" placeholder="Enter affected zone" required />
+          </div>
+          <div class="field">
+            <label>Power Outage Reason (विद्युत व्यवधान का कारण)</label>
+            <select id="f_reason" required></select>
+          </div>
+          <div class="field">
+            <label>Date/Time From (प्रारम्भ तिथि/समय)</label>
+            <input type="datetime-local" id="f_from" oninput="updateLiveDuration()" required />
+          </div>
+          <div class="field">
+            <label>Date/Time To (समाप्ति तिथि/समय)</label>
+            <input type="datetime-local" id="f_to" oninput="updateLiveDuration()" required />
+          </div>
+          <div class="field">
+            <label>Total Duration in hrs. (कुल अवधि घंटों में)</label>
+            <input type="text" id="f_duration" readonly value="0.00" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn" id="submitBtn">Preview &amp; Save</button>
+          <button type="button" class="btn btn-outline" onclick="resetForm()">Clear Form</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            Upload Excel/CSV
+            <input type="file" id="excelUpload" accept=".xlsx,.xls,.csv" style="display:none;" />
+          </label>
+          <button type="button" class="btn btn-outline" onclick="exportToExcel()">Export Excel (.xlsx)</button>
+          <button type="button" class="btn btn-danger" style="margin-left:auto;" onclick="clearAllEntries()">Delete All Entries</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Submitted Outage Entries</span>
+        <span id="entryCountLabel" style="font-size:0.88rem; color:var(--muted);">0 entries</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>उपकेन्द्र का नाम</th>
+              <th>11 केवी फीडर का नाम</th>
+              <th>Zone Affected</th>
+              <th>Power Outage Reason</th>
+              <th>Date/Time From</th>
+              <th>Date/Time To</th>
+              <th>Total Duration (hrs.)</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="entriesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="previewModal">
+    <div class="modal-box">
+      <div class="card-title">
+        <span>Check Your Filled Details Before Saving</span>
+      </div>
+      <div class="preview-list" id="previewContent"></div>
+      <div class="actions" style="margin-top:0;">
+        <button type="button" class="btn" onclick="confirmSaveEntry()">Confirm &amp; Save</button>
+        <button type="button" class="btn btn-outline" onclick="closePreviewModal()">Back to Edit</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DROPDOWN_DATA = {"substations": ["GOELA_130272", "KHATAULI RURAL_130272", "PAMNAWALI_130272", "RATANPURI_130272", "SARAI RASOOLPUR (ANTWADA)_130272", "SIKANDERPUR_130272", "TISANG_130272", "TODA_130272"], "bySubstation": {"GOELA_130272": ["GOELA-1 PTW_13027290561GOE", "KITAS TOWN_13027290561KTT", "GOELA-2 PTW_13027290561GO2", "GOELA TOWN (SHAHJUDDI)_13027290561GOT", "INCHAUDA PTW_13027290561INC", "KITAS PTW_13027290561KIT"], "KHATAULI RURAL_130272": ["TISANG_13027290557TIS", "INDUSTRIAL_13027290557IDS", "SAKOTI PTW_13027290557SAK", "TABITA_13027290557TAB", "SAKAUTI TOWN_13027290557SKT", "TAJPUR_13027290557TAJ", "SATHEDI_13027290557SAT", "BHAINSI PTW_13027290557BNS", "BHANSI TOWN_13027290557BHA", "DFCCIL_13027290557DFC", "PS GREEN_13027290557PSG"], "PAMNAWALI_130272": ["PAMNAWALI PTW_13027290558PAM", "KHANPUR PTW_13027290558KHA", "CHACHARPUR_13027290558CHP", "KHANPUR RURAL_13027290558KHR", "SATGURUNAGAR_13027290558KSN", "JAWAN_13027290558JAW", "KALWADA KALAN_13027290558KAL"], "RATANPURI_130272": ["RATANPURI PTW_13027291439RTJ", "BHANWADA PTW_13027291439BHJ", "MANDAWALI TOWN_13027291439MDT", "MANDAWALI PTW_13027291439MNJ", "RATANPURI TOWN_13027291439RTT"], "SARAI RASOOLPUR (ANTWADA)_130272": ["SARAI RASOOLPUR PTW_13027290549SAG", "SARAI RASOOLPUR TOWN_13027290549SAR", "BHALWA TOWN_13027290549BHA", "BHALWA PTW_13027290549BAG", "ANTWADA_13027290549ANT", "ANTWADA PTW_13027290549AWP"], "SIKANDERPUR_130272": ["RATANPURI PTW_13027290559RAT", "SAMAULI_13027290559SAM", "KAILASH NAGAR_13027290559KNT", "BHANWARA PTW_13027290559BHA", "KALYANPUR PTW_13027290559KAL", "MUZAHIDPUR_13027290559MUJ", "CHANDSINA TOWN_13027290559CH1", "GAS PLANT_13027290559GAS", "CHANDSEENA PTW_13027290559CHN", "SIKANDERPUR_13027290559SIK"], "TISANG_130272": ["MANTODI PTW_13027290560MAN", "TISANG PTW_13027290560TIS", "NAGLI MAHA SINGH_13027290560NMS", "WAJIDPUR_13027290560WJD", "BASAYACH_13027290560BAS", "MUSTAFABAD PTW_13027290560MUS", "CHINDODA PTW_13027290560CHG", "CHINDORA TOWN_13027290560CHI"], "TODA_130272": ["TODA PTW_13027290562TOD", "BHANWARA_13027290562BHA", "TODA + KALYANPUR_13027290562TOK", "DABHEDI PTW_13027290562DAB", "BHANWARA TOWN_13027290562BTN", "TODA TOWN_13027290562TTN", "NANGLA PTW_13027290562NAN", "TANDA MAZRA_13027290562TAN", "RIYAWALI_13027290562RIY", "NASEERPUR_13027290562NAS", "DABEDI TOWN_13027290562DBT", "NAGLA TOWN_13027290562TOT", "NAGLA PTW II_13027290562NP2", "RIYAWALI NASIRPUR TOWN_13027290562RNT"]}, "allFeeders": ["GOELA-1 PTW_13027290561GOE", "KITAS TOWN_13027290561KTT", "GOELA-2 PTW_13027290561GO2", "GOELA TOWN (SHAHJUDDI)_13027290561GOT", "INCHAUDA PTW_13027290561INC", "KITAS PTW_13027290561KIT", "TISANG_13027290557TIS", "INDUSTRIAL_13027290557IDS", "SAKOTI PTW_13027290557SAK", "TABITA_13027290557TAB", "SAKAUTI TOWN_13027290557SKT", "TAJPUR_13027290557TAJ", "SATHEDI_13027290557SAT", "BHAINSI PTW_13027290557BNS", "BHANSI TOWN_13027290557BHA", "DFCCIL_13027290557DFC", "PS GREEN_13027290557PSG", "PAMNAWALI PTW_13027290558PAM", "KHANPUR PTW_13027290558KHA", "CHACHARPUR_13027290558CHP", "KHANPUR RURAL_13027290558KHR", "SATGURUNAGAR_13027290558KSN", "JAWAN_13027290558JAW", "KALWADA KALAN_13027290558KAL", "RATANPURI PTW_13027291439RTJ", "BHANWADA PTW_13027291439BHJ", "MANDAWALI TOWN_13027291439MDT", "MANDAWALI PTW_13027291439MNJ", "RATANPURI TOWN_13027291439RTT", "SARAI RASOOLPUR PTW_13027290549SAG", "SARAI RASOOLPUR TOWN_13027290549SAR", "BHALWA TOWN_13027290549BHA", "BHALWA PTW_13027290549BAG", "ANTWADA_13027290549ANT", "ANTWADA PTW_13027290549AWP", "RATANPURI PTW_13027290559RAT", "SAMAULI_13027290559SAM", "KAILASH NAGAR_13027290559KNT", "BHANWARA PTW_13027290559BHA", "KALYANPUR PTW_13027290559KAL", "MUZAHIDPUR_13027290559MUJ", "CHANDSINA TOWN_13027290559CH1", "GAS PLANT_13027290559GAS", "CHANDSEENA PTW_13027290559CHN", "SIKANDERPUR_13027290559SIK", "MANTODI PTW_13027290560MAN", "TISANG PTW_13027290560TIS", "NAGLI MAHA SINGH_13027290560NMS", "WAJIDPUR_13027290560WJD", "BASAYACH_13027290560BAS", "MUSTAFABAD PTW_13027290560MUS", "CHINDODA PTW_13027290560CHG", "CHINDORA TOWN_13027290560CHI", "TODA PTW_13027290562TOD", "BHANWARA_13027290562BHA", "TODA + KALYANPUR_13027290562TOK", "DABHEDI PTW_13027290562DAB", "BHANWARA TOWN_13027290562BTN", "TODA TOWN_13027290562TTN", "NANGLA PTW_13027290562NAN", "TANDA MAZRA_13027290562TAN", "RIYAWALI_13027290562RIY", "NASEERPUR_13027290562NAS", "DABEDI TOWN_13027290562DBT", "NAGLA TOWN_13027290562TOT", "NAGLA PTW II_13027290562NP2", "RIYAWALI NASIRPUR TOWN_13027290562RNT"]};
+    const OUTAGE_REASONS = ["33 केवी लाइन ट्रिपिंग (आंधी-तूफान)", "33 केवी लाइन ब्रेक डाउन", "11 केवी फीडर ट्रिपिंग / फॉल्ट", "11 केवी लाइन पर पेड़ की टहनी गिरना", "जम्पर कट / तार टूट जाना", "इंसुलेटर पंक्चर / फ्यूज उड़ जाना", "शटडाउन / अनुरक्षण कार्य", "ट्रांसफार्मर क्षतिग्रस्त / ओवरलोड", "उपकेन्द्र पर आपातकालीन कार्य / बस बार फॉल्ट", "ग्रिड सबस्टेशन से आपातकालीन रोस्टिंग"];
+    const STORAGE_KEY = "feeder_outage_website_v4";
+
+    let editingId = null;
+    let pendingRecord = null;
+    let entries = loadEntries();
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [];
+    }
+
+    function saveEntries() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function calcHours(fromVal, toVal) {
+      if (!fromVal || !toVal) return "";
+      const s = new Date(fromVal);
+      const e = new Date(toVal);
+      if (isNaN(s) || isNaN(e) || e < s) return "";
+      return ((e - s) / 3600000).toFixed(2);
+    }
+
+    function updateLiveDuration() {
+      const hrs = calcHours(
+        document.getElementById("f_from").value,
+        document.getElementById("f_to").value
+      );
+      const display = hrs || "0.00";
+      document.getElementById("f_duration").value = display;
+      document.getElementById("liveDurBadge").textContent = `Duration: ${display} hrs`;
+    }
+
+    function populateReasonDropdown(selectedReason) {
+      const sel = document.getElementById("f_reason");
+      const list = [...OUTAGE_REASONS];
+      if (selectedReason && !list.includes(selectedReason)) list.unshift(selectedReason);
+      sel.innerHTML = list.map(r => `<option value="${esc(r)}" ${r === selectedReason ? "selected" : ""}>${esc(r)}</option>`).join("");
+    }
+
+    function populateSubstationDropdown(selectedSub) {
+      const sel = document.getElementById("f_substation");
+      const subs = [...DROPDOWN_DATA.substations];
+      if (selectedSub && !subs.includes(selectedSub)) subs.unshift(selectedSub);
+      sel.innerHTML = subs.map(s => `<option value="${esc(s)}" ${s === selectedSub ? "selected" : ""}>${esc(s)}</option>`).join("");
+    }
+
+    function populateFeederDropdown(sub, selectedFeeder) {
+      const sel = document.getElementById("f_feeder");
+      const feeders = sub && DROPDOWN_DATA.bySubstation[sub]
+        ? [...DROPDOWN_DATA.bySubstation[sub]]
+        : [...DROPDOWN_DATA.allFeeders];
+      if (selectedFeeder && !feeders.includes(selectedFeeder)) feeders.unshift(selectedFeeder);
+      sel.innerHTML = feeders.map(f => `<option value="${esc(f)}" ${f === selectedFeeder ? "selected" : ""}>${esc(f)}</option>`).join("");
+    }
+
+    function onFormSubstationChange() {
+      const sub = document.getElementById("f_substation").value;
+      populateFeederDropdown(sub, "");
+    }
+
+    function openPreviewModal(e) {
+      e.preventDefault();
+      const fromVal = document.getElementById("f_from").value;
+      const toVal = document.getElementById("f_to").value;
+      if (new Date(toVal) < new Date(fromVal)) {
+        alert("Date/Time To must be after Date/Time From.");
+        return;
+      }
+      pendingRecord = {
+        id: editingId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+        substation: document.getElementById("f_substation").value,
+        feeder: document.getElementById("f_feeder").value,
+        zone: document.getElementById("f_zone").value.trim(),
+        reason: document.getElementById("f_reason").value,
+        from: fromVal,
+        to: toVal
+      };
+
+      const dur = calcHours(fromVal, toVal) || "0.00";
+      document.getElementById("previewContent").innerHTML = `
+        <div class="preview-key">उपकेन्द्र का नाम:</div><div>${esc(pendingRecord.substation)}</div>
+        <div class="preview-key">11 केवी फीडर का नाम:</div><div>${esc(pendingRecord.feeder)}</div>
+        <div class="preview-key">Zone Affected:</div><div>${esc(pendingRecord.zone)}</div>
+        <div class="preview-key">Power Outage Reason:</div><div>${esc(pendingRecord.reason)}</div>
+        <div class="preview-key">Date/Time From:</div><div>${esc(formatDisplayDate(pendingRecord.from))}</div>
+        <div class="preview-key">Date/Time To:</div><div>${esc(formatDisplayDate(pendingRecord.to))}</div>
+        <div class="preview-key">Total Duration (hrs.):</div><div><strong>${dur}</strong></div>
+      `;
+      document.getElementById("previewModal").classList.add("open");
+    }
+
+    function closePreviewModal() {
+      pendingRecord = null;
+      document.getElementById("previewModal").classList.remove("open");
+    }
+
+    function confirmSaveEntry() {
+      if (!pendingRecord) return;
+      if (editingId) {
+        entries = entries.map(x => x.id === editingId ? pendingRecord : x);
+        editingId = null;
+      } else {
+        entries.push(pendingRecord);
+      }
+      pendingRecord = null;
+      document.getElementById("previewModal").classList.remove("open");
+      saveEntries();
+      resetForm();
+      renderTable();
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById("submitBtn").textContent = "Preview & Save";
+      document.getElementById("formHeading").textContent = "Fill Outage Entry";
+      document.getElementById("outageForm").reset();
+      const firstSub = DROPDOWN_DATA.substations[0] || "";
+      populateSubstationDropdown(firstSub);
+      populateFeederDropdown(firstSub, "");
+      populateReasonDropdown(OUTAGE_REASONS[0] || "");
+      updateLiveDuration();
+    }
+
+    function editEntry(id) {
+      const item = entries.find(x => x.id === id);
+      if (!item) return;
+      editingId = item.id;
+      populateSubstationDropdown(item.substation);
+      populateFeederDropdown(item.substation, item.feeder);
+      document.getElementById("f_zone").value = item.zone;
+      populateReasonDropdown(item.reason);
+      document.getElementById("f_from").value = item.from;
+      document.getElementById("f_to").value = item.to;
+      document.getElementById("submitBtn").textContent = "Preview & Update";
+      document.getElementById("formHeading").textContent = "Edit Entry";
+      updateLiveDuration();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteEntry(id) {
+      const item = entries.find(x => x.id === id);
+      const label = item ? `${item.substation} — ${item.feeder}` : "this entry";
+      if (!confirm(`Delete wrong entry (${label})?`)) return;
+      entries = entries.filter(x => x.id !== id);
+      if (editingId === id) resetForm();
+      saveEntries();
+      renderTable();
+    }
+
+    function clearAllEntries() {
+      if (!confirm("Delete all saved entries?")) return;
+      entries = [];
+      resetForm();
+      saveEntries();
+      renderTable();
+    }
+
+    function formatDisplayDate(dt) {
+      if (!dt) return "";
+      const d = new Date(dt);
+      if (isNaN(d)) return dt;
+      const p = n => String(n).padStart(2, "0");
+      return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function renderTable() {
+      document.getElementById("entryCountLabel").textContent = `${entries.length} entries`;
+      const tbody = document.getElementById("entriesBody");
+      if (!entries.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--muted);">No entries saved yet. Fill the form above and click Preview &amp; Save.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = entries.map((r, idx) => {
+        const dur = calcHours(r.from, r.to) || "—";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${esc(r.substation)}</td>
+            <td>${esc(r.feeder)}</td>
+            <td>${esc(r.zone)}</td>
+            <td>${esc(r.reason)}</td>
+            <td>${esc(formatDisplayDate(r.from))}</td>
+            <td>${esc(formatDisplayDate(r.to))}</td>
+            <td><strong>${dur}</strong></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="small-btn" onclick="editEntry('${r.id}')">Edit</button>
+              <button type="button" class="small-btn del" onclick="deleteEntry('${r.id}')">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportToExcel() {
+      const rows = entries.map((r, idx) => ({
+        "क्र0सं0": idx + 1,
+        "उपकेन्द्र का नाम": r.substation,
+        "11 केवी फीडर का नाम": r.feeder,
+        "Zone Affected": r.zone,
+        "Power Outage Reason": r.reason,
+        "Date/Time From": formatDisplayDate(r.from),
+        "Date/Time To": formatDisplayDate(r.to),
+        "Total Duration (hrs.)": calcHours(r.from, r.to)
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Outage_Entries");
+      XLSX.writeFile(wb, "Feeder_Outage_2021_2026.xlsx");
+    }
+
+    document.getElementById("excelUpload").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+        if (!rows.length) return;
+        const startIdx = String(rows[0][0] ?? "").toLowerCase().includes("क्र") ||
+                         String(rows[0][0] ?? "").toLowerCase().includes("sr") ||
+                         String(rows[0][0] ?? "").toLowerCase().includes("substation") ||
+                         String(rows[0][0] ?? "").toLowerCase().includes("उपकेन्द्र") ? 1 : 0;
+
+        for (let i = startIdx; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.every(c => c === undefined || c === null || String(c).trim() === "")) continue;
+          entries.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            substation: String(r[0] ?? "").trim(),
+            feeder: String(r[1] ?? "").trim(),
+            zone: String(r[2] ?? "").trim(),
+            reason: String(r[3] ?? "").trim(),
+            from: String(r[4] ?? "").trim(),
+            to: String(r[5] ?? "").trim()
+          });
+        }
+        saveEntries();
+        renderTable();
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = "";
+    });
+
+    function esc(val) {
+      return String(val ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    const initSub = DROPDOWN_DATA.substations[0] || "";
+    populateSubstationDropdown(initSub);
+    populateFeederDropdown(initSub, "");
+    populateReasonDropdown(OUTAGE_REASONS[0] || "");
+    renderTable();
+  </script>
+</body>
+</html>
